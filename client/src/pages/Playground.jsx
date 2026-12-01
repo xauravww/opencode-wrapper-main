@@ -218,22 +218,13 @@ export default function Playground() {
             {showSettings && (
                 <div className="px-4 sm:px-6 py-3 border-b border-border bg-surface/40 flex items-center gap-3 flex-wrap shrink-0 animate-slide-down">
                     <SearchableSelect
-                        value={selectedModel}
-                        onChange={setSelectedModel}
-                        options={filteredModels}
-                        placeholder={loadingModels ? "Loading..." : "Select model"}
-                        renderOption={opt => (
-                            <span className="flex items-center gap-2">
-                                <span className="truncate">{opt.label}</span>
-                                {opt.provider && <span className="text-[10px] text-primary bg-primary/10 px-1.5 py-0.5 rounded shrink-0">{opt.provider}</span>}
-                            </span>
-                        )}
-                        emptyMessage="No models found"
-                    />
-                    <SearchableSelect
                         value={selectedProvider}
                         onChange={val => {
                             setSelectedProvider(val);
+                            if (!val) {
+                                if (models.length > 0) setSelectedModel(models[0].value);
+                                return;
+                            }
                             const pm = models.filter(m => m.provider === val);
                             if (pm.length > 0) setSelectedModel(pm[0].value);
                             else {
@@ -242,9 +233,24 @@ export default function Playground() {
                             }
                         }}
                         options={providerOptions}
-                        placeholder="Provider"
+                        placeholder="Select provider"
                         renderOption={opt => opt.label}
                         emptyMessage="No providers"
+                    />
+                    <SearchableSelect
+                        value={selectedModel}
+                        onChange={setSelectedModel}
+                        options={filteredModels}
+                        placeholder={loadingModels ? "Loading..." : (selectedProvider ? `Select ${selectedProvider} model` : "Select model")}
+                        renderOption={opt => (
+                            <span className="flex items-center gap-2">
+                                <span className="truncate">{opt.label}</span>
+                                {!selectedProvider && opt.provider && (
+                                    <span className="text-[10px] text-primary bg-primary/10 px-1.5 py-0.5 rounded shrink-0">{opt.provider}</span>
+                                )}
+                            </span>
+                        )}
+                        emptyMessage={selectedProvider ? `No models for ${selectedProvider}` : "No models found"}
                     />
                 </div>
             )}
