@@ -111,7 +111,7 @@ class ProviderManager {
         apiKeys: this.parseApiKeys(process.env.HERMES_API_KEYS || process.env.HERMES_API_KEY),
         models: ['turboderp/Qwen3.8-27B-exl3'],
         keyIndex: 0,
-        keyless: true
+        keyless: false
       },
       'astra': {
         baseUrl: FREEMODELS_URL,
@@ -139,6 +139,65 @@ class ProviderManager {
         ],
         keyIndex: 0,
         healthCheckEndpoint: '/models'
+      },
+      'xkiro': {
+        baseUrl: process.env.XKIRO_BASE_URL || 'https://api.xkiro.com/v1',
+        apiKeys: this.parseApiKeys(process.env.XKIRO_API_KEYS || process.env.XKIRO_API_KEY),
+        // Free models only ($0 input & $0 output, access_tier === "free").
+        models: [
+          'qwen/qwen3.8-omni-flash:free',
+          'qwen/qwen3.8-max:free',
+          'qwen/qwen3.8-max-preview:free',
+          'qwen/qwen3.7-max:free',
+          'qwen/qwen3.7-plus:free',
+          'qwen/qwen3.7-flash:free',
+          'qwen/qwen3.6-plus:free',
+          'qwen/qwen3.6-max-preview:free',
+          'qwen/qwen3.6-27b:free',
+          'qwen/qwen3.5-plus:free',
+          'qwen/qwen3.5-omni-plus:free',
+          'qwen/qwen3.6-35b-a3b:free',
+          'qwen/qwen3.5-flash:free',
+          'qwen/qwen3.5-397b-a17b:free',
+          'qwen/qwen3.5-omni-flash:free',
+          'qwen/qwen3-max:free',
+          'qwen/qwen-plus-2025-07-28:free',
+          'qwen/qwen3-coder-plus:free',
+          'qwen/qwen3-vl-plus:free',
+          'qwen/qwen3-omni-flash:free',
+          'stealth/big-pickle',
+          'sensenova/sensenova-6.8-flash-lite',
+          'cohere/command-a-plus',
+          'cohere/north-mini-code',
+          'cohere/command-a-reasoning',
+          'cohere/command-a-vision',
+          'cohere/command-a',
+          'cohere/command-a-translate',
+          'cohere/north-small-translate',
+          'cohere/command-r-plus-08-2024',
+          'cohere/command-r-08-2024',
+          'cohere/command-r7b-12-2024',
+          'cohere/aya-expanse-32b',
+          'cohere/aya-vision-32b',
+          'cohere/tiny-aya-global',
+          'cohere/tiny-aya-earth',
+          'cohere/tiny-aya-fire',
+          'cohere/tiny-aya-water'
+        ],
+        keyIndex: 0,
+        healthCheckEndpoint: '/models'
+      },
+      'hcnsec': {
+        baseUrl: process.env.HCNSEC_BASE_URL || 'https://api.hcnsec.cn/v1',
+        apiKeys: this.parseApiKeys(process.env.HCNSEC_API_KEYS || process.env.HCNSEC_API_KEY),
+        // Free models only
+        models: [
+          'MiniMax-M3.1-Flash',
+          'Qwen3.8-Flash-Next',
+          'step-5-preview'
+        ],
+        keyIndex: 0,
+        healthCheckEndpoint: '/models'
       }
     };
 
@@ -161,12 +220,15 @@ class ProviderManager {
       opencode: ['big-pickle'],
       hermes: ['turboderp/Qwen3.8-27B-exl3'],
       numes: ['z-ai/glm-5.3:free', 'deepseek/deepseek-v4.1-flash:free'],
+      xkiro: ['qwen/qwen3.8-max:free', 'qwen/qwen3-coder-plus:free', 'qwen/qwen3.7-max:free', 'cohere/command-a-plus'],
+      hcnsec: ['MiniMax-M3.1-Flash', 'Qwen3.8-Flash-Next', 'step-5-preview'],
       openrouter: ['openai/gpt-4o-mini', 'anthropic/claude-3.5-sonnet'],
     };
 
-    // Providers whose /models list is misleading (dead/retired entries). For
-    // these we ignore discovery and trust the hand-curated `models` list.
-    this.curatedProviders = new Set(['nvidia', 'numes']);
+    // Providers whose /models list is misleading (dead/retired entries) or
+    // that do not expose a public /models endpoint. For these we ignore
+    // discovery and trust the hand-curated `models` list.
+    this.curatedProviders = new Set(['nvidia', 'numes', 'xkiro', 'hcnsec', 'aitools', 'opencode', 'astra', 'hermes']);
 
     // Initialize stats locally
     Object.keys(this.providers).forEach(name => {
@@ -296,48 +358,56 @@ class ProviderManager {
   }
 
   getBasePriority(providerName) {
-    const priorityOrder = (process.env.PROVIDER_PRIORITY || 'cerebras,groq,nvidia,gemini,openrouter,together,fireworks,anthropic,deepseek,mistral,cohere,hermes,numes,opencode,aitools').split(',');
+    const priorityOrder = (process.env.PROVIDER_PRIORITY || 'cerebras,groq,nvidia,gemini,openrouter,together,fireworks,anthropic,deepseek,mistral,cohere,hermes,numes,xkiro,hcnsec,opencode,aitools').split(',');
     const index = priorityOrder.indexOf(providerName);
     return index >= 0 ? Math.max(10, 100 - (index * 5)) : 50;
   }
 
   async reloadKeys() {
-    try {
-      if (!this.modelSettingsLoaded) {
-        await this.loadModelSettings();
-      }
-      const dbKeys = await ProviderKey.find({ is_active: true });
-      
-      const providerKeysMap = {};
-      dbKeys.forEach(k => {
-        if (!providerKeysMap[k.provider_name]) providerKeysMap[k.provider_name] = [];
-        providerKeysMap[k.provider_name].push(k.api_key);
-      });
-
-      Object.keys(this.providers).forEach(providerName => {
-        const envKeys = this.getEnvKeys(providerName);
-        const dbKeysForProvider = providerKeysMap[providerName] || [];
-        
-        const allKeys = [...new Set([...envKeys, ...dbKeysForProvider])];
-        this.providers[providerName].apiKeys = allKeys;
-        
-        if (allKeys.length > 0) {
-          console.log(`📡 Loaded ${allKeys.length} keys for ${providerName} (${dbKeysForProvider.length} from DB)`);
-          
-          // Dynamically fetch models for this provider
-          this.fetchProviderModels(providerName, allKeys[0]).catch(e => 
-            console.error(`Failed to fetch models for ${providerName}:`, e.message)
-          );
-        } else if (this.providers[providerName].keyless) {
-          console.log(`📡 Keyless provider ${providerName} — fetching models without auth`);
-          this.fetchProviderModels(providerName, null).catch(e => 
-            console.error(`Failed to fetch models for ${providerName}:`, e.message)
-          );
-        }
-      });
-    } catch (error) {
-       console.error('❌ Error reloading keys:', error);
+    if (this._reloadPromise) {
+      return this._reloadPromise;
     }
+    this._reloadPromise = (async () => {
+      try {
+        if (!this.modelSettingsLoaded) {
+          await this.loadModelSettings();
+        }
+        const dbKeys = await ProviderKey.find({ is_active: true });
+        
+        const providerKeysMap = {};
+        dbKeys.forEach(k => {
+          if (!providerKeysMap[k.provider_name]) providerKeysMap[k.provider_name] = [];
+          providerKeysMap[k.provider_name].push(k.api_key);
+        });
+
+        Object.keys(this.providers).forEach(providerName => {
+          const envKeys = this.getEnvKeys(providerName);
+          const dbKeysForProvider = providerKeysMap[providerName] || [];
+          
+          const allKeys = [...new Set([...envKeys, ...dbKeysForProvider])];
+          this.providers[providerName].apiKeys = allKeys;
+          
+          if (allKeys.length > 0) {
+            console.log(`📡 Loaded ${allKeys.length} keys for ${providerName} (${dbKeysForProvider.length} from DB)`);
+            
+            // Dynamically fetch models for this provider
+            this.fetchProviderModels(providerName, allKeys[0]).catch(e => 
+              console.error(`Failed to fetch models for ${providerName}:`, e.message)
+            );
+          } else if (this.providers[providerName].keyless) {
+            console.log(`📡 Keyless provider ${providerName} — fetching models without auth`);
+            this.fetchProviderModels(providerName, null).catch(e => 
+              console.error(`Failed to fetch models for ${providerName}:`, e.message)
+            );
+          }
+        });
+      } catch (error) {
+         console.error('❌ Error reloading keys:', error);
+      } finally {
+        this._reloadPromise = null;
+      }
+    })();
+    return this._reloadPromise;
   }
 
   // Move preferred models to the front so models[0] is a known-good chat model
@@ -427,6 +497,8 @@ class ProviderManager {
       'aitools': process.env.AITOOLS_API_KEYS || process.env.AITOOLS_API_KEY,
       'megallm': process.env.MEGALLM_API_KEYS || process.env.MEGALLM_API_KEY,
       'numes': process.env.NUMES_API_KEYS || process.env.NUMES_API_KEY,
+      'xkiro': process.env.XKIRO_API_KEYS || process.env.XKIRO_API_KEY,
+      'hcnsec': process.env.HCNSEC_API_KEYS || process.env.HCNSEC_API_KEY,
     };
     const keyStr = envMap[providerName];
     if (!keyStr) return [];
