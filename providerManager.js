@@ -446,7 +446,7 @@ class ProviderManager {
         headers['Authorization'] = `Bearer ${apiKey}`;
       }
 
-      const res = await fetch(url, { headers, timeout: 10000 });
+      const res = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
       if (res.ok) {
         const data = await res.json();
         let modelsList = data.data || data.models || (Array.isArray(data) ? data : []);
@@ -717,7 +717,7 @@ class ProviderManager {
       const response = await fetch(url, {
         ...options,
         headers,
-        timeout: 10000 // Reduced timeout to 10s for fast failover
+        signal: AbortSignal.timeout(10000) // Reduced timeout to 10s for fast failover
       });
 
       const latency = Date.now() - startTime;
