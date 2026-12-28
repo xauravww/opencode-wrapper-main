@@ -139,7 +139,8 @@ export default function Playground() {
             together: ['meta-llama/Llama-3.3-70B-Instruct-Turbo'],
             deepseek: ['deepseek-chat', 'deepseek-coder'],
             nvidia: ['nvidia/llama-3.1-nemotron-70b-instruct'],
-            opencode: ['minimax-m2.5-free', 'trinity-large-preview-free']
+            opencode: ['minimax-m2.5-free', 'trinity-large-preview-free'],
+            freeai: ['auto/coding:free', 'auto/chat:free', 'auto/reasoning:free']
         };
         return defaults[provider] || [];
     };

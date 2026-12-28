@@ -7,7 +7,8 @@ import Toast from '../components/Toast';
 
 const providerList = [
     'openai', 'anthropic', 'google', 'mistral', 'groq', 'cerebras',
-    'together', 'fireworks', 'nvidia', 'deepseek', 'openrouter', 'cohere', 'opencode'
+    'together', 'fireworks', 'nvidia', 'deepseek', 'openrouter', 'cohere',
+    'opencode', 'freeai', 'numes', 'xkiro', 'hcnsec'
 ];
 
 const providerOptions = providerList.sort().map(p => ({

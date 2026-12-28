@@ -469,6 +469,7 @@ async function start() {
         'openrouter': process.env.OPENROUTER_API_KEYS || process.env.OPENROUTER_API_KEY,
         'cohere': process.env.COHERE_API_KEYS || process.env.COHERE_API_KEY,
         'aitools': process.env.AITOOLS_API_KEYS || process.env.AITOOLS_API_KEY,
+        'freeai': process.env.FREEAI_API_KEYS || process.env.FREEAI_API_KEY,
       };
 
       Object.entries(envMap).forEach(([provider, keysStr]) => {
@@ -1054,6 +1055,19 @@ app.post('/v1/chat/completions', verifyWrapperKey, async (req, res) => {
         requestedModel = model;
       }
 
+      // If the requested model belongs to a configured provider, prefer that provider
+      let matchedProvider = null;
+      if (requestedModel) {
+        for (const [providerName, config] of Object.entries(providerManager.providers)) {
+          const knownModels = config.allModels || config.models || [];
+          const isConfigured = config.keyless || (config.apiKeys && config.apiKeys.length > 0);
+          if (isConfigured && knownModels.includes(requestedModel)) {
+            matchedProvider = providerName;
+            break;
+          }
+        }
+      }
+
       // Process messages: flatten to string ONLY if no images are present
       // Vision models require the original array structure
       const processedMessages = hasImages ? messages : messages.map(msg => {
@@ -1081,6 +1095,11 @@ app.post('/v1/chat/completions', verifyWrapperKey, async (req, res) => {
         providersToTry = [smartProvider, ...providersToTry.filter(p => p !== smartProvider)].slice(0, 3);
       }
 
+      // Honor an explicitly requested model by trying its owning provider first
+      if (matchedProvider && !forcedProvider) {
+        providersToTry = [matchedProvider, ...orderedProviders.filter(p => p !== matchedProvider)].slice(0, 3);
+      }
+
       if (forcedProvider) {
         if (providerManager.providers[forcedProvider]) {
           console.log(`⚠️ Forcing provider: ${forcedProvider}`);
@@ -1098,7 +1117,9 @@ app.post('/v1/chat/completions', verifyWrapperKey, async (req, res) => {
         if (success) break;
 
         try {
-          const actualModel = providerManager.getBestModelForProvider(selectedProvider, hasImages);
+          const actualModel = selectedProvider === matchedProvider
+            ? requestedModel
+            : providerManager.getBestModelForProvider(selectedProvider, hasImages);
           console.log(`🎯 Attempting provider: ${selectedProvider} with model: ${actualModel} (Vision: ${hasImages})`);
 
           const result = await providerManager.makeRequest(selectedProvider, '/chat/completions', {

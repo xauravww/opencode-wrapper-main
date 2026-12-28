@@ -19,6 +19,7 @@ const providerOptions = [
     { value: 'google', label: 'Google' },
     { value: 'deepseek', label: 'DeepSeek' },
     { value: 'together', label: 'Together' },
+    { value: 'freeai', label: 'FreeAI' },
 ];
 
 export default function RequestLogs() {

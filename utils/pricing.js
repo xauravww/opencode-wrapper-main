@@ -12,6 +12,7 @@ export const PRICING = {
     'nvidia': { input: 0.65, output: 2.20 },
     'opencode': { input: 0.50, output: 1.50 },
     'aitools': { input: 0.10, output: 0.30 },
+    'freeai': { input: 0.00, output: 0.00 },
     'default': { input: 0.50, output: 1.50 }
 };
 

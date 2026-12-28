@@ -198,6 +198,18 @@ class ProviderManager {
         ],
         keyIndex: 0,
         healthCheckEndpoint: '/models'
+      },
+      'freeai': {
+        baseUrl: process.env.FREEAI_BASE_URL || 'https://www.freeai.com/api/v1',
+        apiKeys: this.parseApiKeys(process.env.FREEAI_API_KEYS || process.env.FREEAI_API_KEY),
+        // Free OpenAI-compatible Auto routes ($0 input/output)
+        models: [
+          'auto/coding:free',
+          'auto/chat:free',
+          'auto/reasoning:free'
+        ],
+        keyIndex: 0,
+        healthCheckEndpoint: '/models'
       }
     };
 
@@ -222,6 +234,7 @@ class ProviderManager {
       numes: ['z-ai/glm-5.3:free', 'deepseek/deepseek-v4.1-flash:free'],
       xkiro: ['qwen/qwen3.8-max:free', 'qwen/qwen3-coder-plus:free', 'qwen/qwen3.7-max:free', 'cohere/command-a-plus'],
       hcnsec: ['MiniMax-M3.1-Flash', 'Qwen3.8-Flash-Next', 'step-5-preview'],
+      freeai: ['auto/coding:free', 'auto/chat:free', 'auto/reasoning:free'],
       openrouter: ['openai/gpt-4o-mini', 'anthropic/claude-3.5-sonnet'],
     };
 
@@ -358,7 +371,7 @@ class ProviderManager {
   }
 
   getBasePriority(providerName) {
-    const priorityOrder = (process.env.PROVIDER_PRIORITY || 'cerebras,groq,nvidia,gemini,openrouter,together,fireworks,anthropic,deepseek,mistral,cohere,hermes,numes,xkiro,hcnsec,opencode,aitools').split(',');
+    const priorityOrder = (process.env.PROVIDER_PRIORITY || 'cerebras,groq,nvidia,gemini,openrouter,together,fireworks,anthropic,deepseek,mistral,cohere,hermes,freeai,numes,xkiro,hcnsec,opencode,aitools').split(',');
     const index = priorityOrder.indexOf(providerName);
     return index >= 0 ? Math.max(10, 100 - (index * 5)) : 50;
   }
@@ -499,6 +512,7 @@ class ProviderManager {
       'numes': process.env.NUMES_API_KEYS || process.env.NUMES_API_KEY,
       'xkiro': process.env.XKIRO_API_KEYS || process.env.XKIRO_API_KEY,
       'hcnsec': process.env.HCNSEC_API_KEYS || process.env.HCNSEC_API_KEY,
+      'freeai': process.env.FREEAI_API_KEYS || process.env.FREEAI_API_KEY,
     };
     const keyStr = envMap[providerName];
     if (!keyStr) return [];
