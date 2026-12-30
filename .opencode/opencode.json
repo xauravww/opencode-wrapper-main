@@ -57,6 +57,45 @@
           "limit": { "context": 1048576, "output": 65536 }
         }
       }
+    },
+    "freeai": {
+      "name": "FreeAI",
+      "env": [
+        "FREEAI_API_KEY"
+      ],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://www.freeai.com/api/v1",
+        "apiKey": "{file:~/.config/opencode/freeai.key}",
+        "headerTimeout": 600000,
+        "chunkTimeout": false
+      },
+      "models": {
+        "auto/coding:free": {
+          "modelID": "auto/coding:free",
+          "name": "FreeAI Auto Coding (free)",
+          "limit": {
+            "context": 128000,
+            "output": 16000
+          }
+        },
+        "auto/chat:free": {
+          "modelID": "auto/chat:free",
+          "name": "FreeAI Auto Chat (free)",
+          "limit": {
+            "context": 128000,
+            "output": 16000
+          }
+        },
+        "auto/reasoning:free": {
+          "modelID": "auto/reasoning:free",
+          "name": "FreeAI Auto Reasoning (free)",
+          "limit": {
+            "context": 128000,
+            "output": 16000
+          }
+        }
+      }
     }
   }
 }
